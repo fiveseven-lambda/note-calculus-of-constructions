@@ -1,0 +1,628 @@
+\documentclass{ltjsarticle}
+
+\usepackage{amsmath, amssymb, amsthm}
+\allowdisplaybreaks
+\usepackage{mathtools, stmaryrd}
+\usepackage[colorlinks]{hyperref}
+\usepackage{enumitem}
+
+\usepackage{tikz}
+\usetikzlibrary{positioning, calc, intersections}
+
+\newcommand\Type{\text{ty}}
+\newcommand\Var{\text{var}}
+\newcommand\App{\text{app}}
+\newcommand\Abs{\text{abs}}
+\newcommand\Prod{\text{prod}}
+\DeclareMathOperator\rename{rename}
+\DeclareMathOperator\FV{FV}
+\DeclareMathOperator\subst{subst}
+\newcommand\ty{\text{type}}
+\newcommand\eq{\text{def\,eq}}
+\newcommand\ctx{\text{ctx}}
+\DeclareMathOperator\dom{dom}
+
+\theoremstyle{definition}
+\newtheorem{theorem}{定理}[section]
+\newtheorem{lemma}[theorem]{補題}
+
+\title{Leanの理解に向けた型理論ノート}
+\author{とが}
+\begin{document}
+\maketitle
+
+\section{帰納型を含まないcalculus of constructionsの文法}
+
+\subsection{集合\texorpdfstring{$T$}{T}}
+\label{sec.def.term}
+$\mathbb{N}$を非負整数全体の集合とし、$L$を集合、$V$を無限集合とします。
+また、相異なる$\Type$, $\Var$, $\App$, $\Abs$, $\Prod$をとります
+（これらは相異なる5つのものであれば何でも良いのですが、
+気持ち悪いという人はたとえば$\Type \coloneq 1$, $\Var \coloneq 2$, $\App \coloneq 3$, $\Abs \coloneq 4$, $\Prod \coloneq 5$だと思って下さい）。
+
+$T_0 \coloneq \varnothing$とし、集合$T_1, T_2, \dotsc$を以下で再帰的に定義します。
+\begin{equation}
+  \label{eq.def.term.rec}
+  \begin{split}
+    T_{n + 1} &\coloneq \{(\Type, u) \mid u \in L\} \\
+    &\quad\cup \{(\Var, x) \mid x \in V\} \\
+    &\quad\cup \{(\App, t_1, t_2) \mid t_1, t_2 \in T_n\} \\
+    &\quad\cup \{(\Abs, x, t_1, t_2) \mid x \in V, t_1, t_2 \in T_n\} \\
+    &\quad\cup \{(\Prod, x, t_1, t_2) \mid x \in V, t_1, t_2 \in T_n\} \quad \text{for all $n \in \mathbb{N}$.}
+  \end{split}
+\end{equation}
+これらを用いて集合$T$を以下で定義します。
+\begin{equation}
+  \label{eq.def.term}
+  T \coloneq \bigcup_{n = 0}^\infty T_n.
+\end{equation}
+
+\subsection{集合\texorpdfstring{$T$}{T}のイメージ（台集合）}
+\label{sec.desc.term}
+
+\ref{sec.def.term}節で定義した集合$T$は、
+非常に雑な言い方をすると、
+数学における「計算」を抽象化する際の台集合となるものです。
+たとえば、$(\Var, x)$は、式の中に現れる変数$x$を表します。
+$(\Abs, x, t_1, t_2)$は
+何かを受け取って何かを返す関数であり、
+$(\App, t_1, t_2)$は関数$t_1$に引数$t_2$を渡した$t_1 (t_2)$を意味します。
+さらに、各々の$t \in T$には「型」と呼ばれる別の$t' \in T$が対応します。
+たとえば$t = (\Abs, x, t_1, t_2)$の型は$t' = (\Prod, x, t_1, t_2')$という形をしており、
+これは$t \colon t_1 \to t_2'$に相当します。
+たとえば実数$x \in \mathbb{R}$を受け取って整数部分$\lfloor x \rfloor \in \mathbb{Z}$を返す関数は、
+あえてメタ言語と対象言語を混ぜた悪い書き方をするなら$(\Abs, x, \mathbb{R}, \lfloor x \rfloor)$のように表され、
+その型は$(\Prod, x, \mathbb{R}, \mathbb{Z})$のような感覚です。
+
+このイメージを踏まえ、任意の$t \in T$, $x, y \in V$ ($x \neq y$)に対して
+\begin{align}
+  t_1 &= \bigl(\Abs, x, t, (\Var, x)\bigr), \label{eq.alpha.example.1} \\
+  t_2 &= \bigl(\Abs, y, t, (\Var, y)\bigr) \label{eq.alpha.example.2}
+\end{align}
+を考えます。
+$t_1$は$x$を受け取って$x$を返す関数$t_1 \colon t \to t$としてイメージされ、
+$t_2$は$y$を受け取って$y$を返す関数$t_2 \colon t \to t$としてイメージされます。
+これらはともに$t$上の恒等写像であり、
+我々は普段これらを区別しないはずです。
+この直観は、次に話す$\alpha$-同値という同値関係で定められます。
+
+\subsection{集合\texorpdfstring{$R_\alpha$}{R\_α}}
+\label{sec.alpha}
+
+任意の$y_1, y_2 \in V$に対して、$\rename_{y_1, y_2, 0} \coloneq \varnothing$とし、
+集合$\rename_{y_1, y_2, 1}, \rename_{y_1, y_2, 2}, \dotsc \subset T \times T$を以下で帰納的に定義します。
+\begin{align}
+  \label{eq.def.rename.1}
+  \rename_{y_1, y_2, n + 1} &\coloneq \bigl\{\bigl((\Type, u), (\Type, u)\bigr) \bigm| u \in L \bigr\} \\
+  \label{eq.def.rename.2}
+  &\quad\cup \bigl\{\bigl((\Var, y_1), (\Var, y_2)\bigr) \bigr\} \\
+  \label{eq.def.rename.3}
+  &\quad\cup \bigl\{\bigl((\Var, x), (\Var, x)\bigr) \bigm| x \in V \setminus \{y_1, y_2\} \bigr\} \\
+  \label{eq.def.rename.4}
+  &\quad\cup \bigl\{
+    \bigl( (\App, t_{1, 1}, t_{2, 1}), (\App, t_{1, 2}, t_{2, 2}) \bigr)
+    \bigm| (t_{1, 1}, t_{1, 2}), (t_{2, 1}, t_{2, 2}) \in \rename_{y_1, y_2, n}
+  \bigr\} \\
+  \label{eq.def.rename.5}
+  &\quad\cup \bigl\{
+    \bigl( (p, x, t_{1, 1}, t_{2, 1}), (p, x, t_{1, 2}, t_{2, 2}) \bigr) \bigm| \\
+    &\qquad\text{$p \in \{\Abs, \Prod\}$, $x \in V \setminus \{y_1, y_2\}$, $(t_{1, 1}, t_{1, 2}), (t_{2, 1}, t_{2, 2}) \in \rename_{y_1, y_2, n}$}
+  \bigr\} \\
+  \label{eq.def.rename.6}
+  &\quad\text{for all $n \in \mathbb{N}$.}
+\end{align}
+これらを用いて集合$\rename_{y_1, y_2} \subset T \times T$を
+\begin{equation}
+  \label{eq.def.rename}
+  \rename_{y_1, y_2} \coloneq \bigcup_{n = 0}^\infty \rename_{y_1, y_2, n}
+\end{equation}
+と定めます。
+\begin{lemma}
+  \label{lemma.rename.sym}
+  任意の$y_1, y_2 \in V$について、
+  $(t_1, t_2) \in \rename_{y_1, y_2}$ならば
+  $(t_2, t_1) \in \rename_{y_2, y_1}$です。
+\end{lemma}
+\begin{proof}
+  定義より$\rename_{y_1, y_2, 0} = \rename_{y_2, y_1, 0} = \varnothing$なので、
+  任意の$(t_1, t_2) \in \rename_{y_1, y_2, 0}$について$(t_2, t_1) \in \rename_{y_2, y_1, 0}$が成り立ちます。
+
+  $n \in \mathbb{N}$とし、任意の$(t_1, t_2) \in \rename_{y_1, y_2, n}$について$(t_2, t_1) \in \rename_{y_2, y_1, n}$が成り立つと仮定します。
+  すると、(\ref{eq.def.rename.1})--(\ref{eq.def.rename.6})より
+  任意の$(t_1, t_2) \in \rename_{y_1, y_2, n + 1}$は以下のいずれかであるため、
+  $(t_2, t_1) \in \rename_{y_2, y_1, n + 1}$が成り立ちます。
+  \begin{enumerate}
+    \item\label{item.rename.1} ある$u \in L$が存在して$t_1 = t_2 = (\Type, u)$である場合、
+      (\ref{eq.def.rename.1})より$(t_2, t_1) \in \rename_{y_2, y_1, n + 1}$です。
+    \item\label{item.rename.2} $t_1 = (\Var, y_1)$, $t_2 = (\Var, y_2)$である場合、
+      (\ref{eq.def.rename.2})より$(t_2, t_1) \in \rename_{y_2, y_1, n + 1}$です。
+    \item\label{item.rename.3} ある$x \in V \setminus \{y_1, y_2\}$が存在して$t_1 = t_2 = (\Var, x)$である場合、
+      (\ref{eq.def.rename.3})より$(t_2, t_1) \in \rename_{y_2, y_1, n + 1}$です。
+    \item\label{item.rename.4} ある$(t_{1, 1}, t_{1, 2}), (t_{2, 1}, t_{2, 2}) \in \rename_{y_1, y_2, n}$が存在して
+      $t_1 = (\App, t_{1, 1}, t_{2, 1})$, $t_2 = (\App, t_{1, 2}, t_{2, 2})$である場合、
+      帰納法の仮定より$(t_{1, 2}, t_{1, 1}), (t_{2, 1}, t_{2, 2}) \in \rename_{y_2, y_1, n}$が成り立つため、
+      (\ref{eq.def.rename.4})より$(t_2, t_1) \in \rename_{y_2, y_1, n + 1}$です。
+    \item\label{item.rename.5} ある$p \in \{\Abs, \Prod\}$, $x \in V \setminus \{y_1, y_2\}$,
+      $(t_{1, 1}, t_{1, 2}), (t_{2, 1}, t_{2, 2}) \in \rename_{y_1, y_2, n}$が存在して
+      $t_1 = (p, x, t_{1, 1}, t_{2, 1})$, $t_2 = (p, x, t_{1, 2}, t_{2, 2})$である場合、
+      帰納法の仮定より$(t_{1, 2}, t_{1, 1}), (t_{2, 1}, t_{2, 2}) \in \rename_{y_2, y_1, n}$が成り立つため、
+      (\ref{eq.def.rename.5})より$(t_2, t_1) \in \rename_{y_2, y_1, n + 1}$です。
+  \end{enumerate}
+
+  したがって任意の$n \in \mathbb{N}$について$(t_1, t_2) \in \rename_{y_1, y_2, n}$ならば$(t_2, t_1) \in \rename_{y_2, y_1, n}$であるため、
+  (\ref{eq.def.rename})より$(t_1, t_2) \in \rename_{y_1, y_2}$ならば$(t_2, t_1) \in \rename_{y_2, y_1}$です。
+\end{proof}
+$R_{\alpha, 0} \coloneq \varnothing$とし、集合$R_{\alpha, 1}, R_{\alpha, 2}, \dotsc \subset T \times T$を以下で帰納的に定義します。
+\begin{align}
+  \label{eq.def.alpha.1}
+  R_{\alpha, n + 1} &\coloneq \bigl\{\bigl((\Type, u), (\Type, u)\bigr) \bigm| u \in L \bigr\} \\
+  \label{eq.def.alpha.2}
+  &\quad\cup \bigl\{\bigl((\Var, x), (\Var, x)\bigr) \bigm| x \in V \bigr\} \\
+  \label{eq.def.alpha.3}
+  &\quad\cup \bigl\{ \bigl((\App, t_{1, 1}, t_{2, 1}), (\App, t_{1, 2}, t_{2, 2})\bigr) \bigm|
+    (t_{1, 1}, t_{1, 2}), (t_{2, 1}, t_{2, 2}) \in R_{\alpha, n} \bigr\} \\
+  \label{eq.def.alpha.4}
+  &\quad\cup \bigl\{
+    \bigl((p, x, t_{1, 1}, t_{2, 1}), (p, x, t_{1, 2}, t_{2, 2})\bigr) \bigm| \\
+  \label{eq.def.alpha.5}
+    &\qquad \text{$p \in \{\Abs, \Prod\}$, $x \in V$, $(t_{1, 1}, t_{1, 2}), (t_{2, 1}, t_{2, 2}) \in R_{\alpha, n}$}
+  \bigr\} \\
+  \label{eq.def.alpha.6}
+  &\quad\cup \bigl\{
+    \bigl((p, y_1, t_1, t_{2, 1}), (p, y_2, t_1, t_{2, 2})\bigr) \bigm| \\
+  \label{eq.def.alpha.7}
+    &\qquad \text{$p \in \{\Abs, \Prod\}$, $y_1, y_2 \in V$, $t_1 \in T$, $(t_{2, 1}, t_{2, 2}) \in \rename_{y_1, y_2}$}
+  \bigr\} \\
+  \label{eq.def.alpha.8}
+  &\quad\cup \{
+    (t_1, t_3)
+    \mid (t_1, t_2), (t_2, t_3) \in R_{\alpha, n}
+  \} \quad\text{for all $n \in \mathbb{N}$.}
+\end{align}
+これらを用いて集合$R_\alpha \subset T \times T$を
+\begin{equation}
+  \label{eq.def.alpha}
+  R_\alpha \coloneq \bigcup_{n = 0}^\infty R_{\alpha, n}
+\end{equation}
+と定めます。
+\begin{lemma}
+  \label{lemma.alpha.subset}
+  任意の$n \in \mathbb{N}$について$R_{\alpha, n} \subset R_{\alpha, n + 1}$です。
+\end{lemma}
+\begin{proof}
+  $R_{\alpha, 0} = \varnothing$より$R_{\alpha, 0} \subset R_{\alpha, 1}$です。
+  もし$R_{\alpha, n} \subset R_{\alpha, n + 1}$ならば
+  \begin{align}
+    &\bigl\{ \bigl((\App, t_{1, 1}, t_{2, 1}), (\App, t_{1, 2}, t_{2, 2})\bigr) \bigm|
+      (t_{1, 1}, t_{1, 2}), (t_{2, 1}, t_{2, 2}) \in R_{\alpha, n} \bigr\} \\
+    &\subset \bigl\{ \bigl((\App, t_{1, 1}, t_{2, 1}), (\App, t_{1, 2}, t_{2, 2})\bigr) \bigm|
+      (t_{1, 1}, t_{1, 2}), (t_{2, 1}, t_{2, 2}) \in R_{\alpha, n + 1} \bigr\}, \\
+    &\bigl\{
+      \bigl((p, x, t_{1, 1}, t_{2, 1}), (p, x, t_{1, 2}, t_{2, 2})\bigr) \bigm|
+      \text{$p \in \{\Abs, \Prod\}$, $x \in V$, $(t_{1, 1}, t_{1, 2}), (t_{2, 1}, t_{2, 2}) \in R_{\alpha, n}$}
+    \bigr\} \\
+    &\subset \bigl\{
+      \bigl((p, x, t_{1, 1}, t_{2, 1}), (p, x, t_{1, 2}, t_{2, 2})\bigr) \bigm|
+      \text{$p \in \{\Abs, \Prod\}$, $x \in V$, $(t_{1, 1}, t_{1, 2}), (t_{2, 1}, t_{2, 2}) \in R_{\alpha, n + 1}$}
+    \bigr\}, \\
+    &\{ (t_1, t_3) \mid (t_1, t_2), (t_2, t_3) \in R_{\alpha, n} \} \\
+    &\subset \{ (t_1, t_3) \mid (t_1, t_2), (t_2, t_3) \in R_{\alpha, n + 1} \}
+  \end{align}
+  なので、定義(\ref{eq.def.alpha.1})--(\ref{eq.def.alpha.8})より$R_{\alpha, n + 1} \subset R_{\alpha, n + 2}$です。
+  従って任意の$n \in \mathbb{N}$について$R_{\alpha, n} \subset R_{\alpha, n + 1}$です。
+\end{proof}
+\begin{theorem}
+  \label{lemma.alpha.ref}
+  任意の$t \in T$について$(t, t) \in R_\alpha$です。
+\end{theorem}
+\begin{proof}
+  $T_0 = \varnothing$より任意の$t \in T_0$について$(t, t) \in R_{\alpha, 0}$が成り立ちます。
+  $n \in \mathbb{N}$とし、任意の$t \in T_n$について$(t, t) \in R_{\alpha, n}$が成り立つと仮定します。
+  すると、(\ref{eq.def.term.rec})より任意の$t \in T_{n + 1}$は以下のいずれかであるため、$(t, t) \in R_{\alpha, n + 1}$が成り立ちます。
+  \begin{enumerate}
+    \item ある$u \in L$が存在して$t = (\Type, u)$である場合、(\ref{eq.def.alpha.1})より$(t, t) \in R_{\alpha, n + 1}$です。
+    \item ある$x \in V$が存在して$t = (\Var, x)$である場合、(\ref{eq.def.alpha.2})より$(t, t) \in R_{\alpha, n + 1}$です。
+    \item ある$t_1, t_2 \in T_n$が存在して$t = (\App, t_1, t_2)$である場合、
+      帰納法の仮定より$(t_1, t_1), (t_2, t_2) \in R_{\alpha, n}$が成り立つため、
+      (\ref{eq.def.alpha.3})より$(t, t) \in R_{\alpha, n + 1}$です。
+    \item ある$p \in \{\Abs, \Prod\}$, $x \in V$, $t_1, t_2 \in T_n$が存在して$t = (p, x, t_1, t_2)$である場合、
+      帰納法の仮定より$(t_1, t_1), (t_2, t_2) \in R_{\alpha, n}$が成り立つため、
+      (\ref{eq.def.alpha.4})--(\ref{eq.def.alpha.5})より$(t, t) \in R_{\alpha, n + 1}$です。
+  \end{enumerate}
+  したがって任意の$n \in \mathbb{N}$について$t \in T_n$ならば$(t, t) \in R_{\alpha, n}$であるため、
+  (\ref{eq.def.term}), (\ref{eq.def.alpha})より題意が従います。
+\end{proof}
+\begin{theorem}
+  \label{lemma.alpha.sym}
+  任意の$t_1, t_2 \in T$について、$(t_1, t_2) \in R_\alpha$ならば$(t_2, t_1) \in R_\alpha$です。
+\end{theorem}
+\begin{proof}
+  $R_{\alpha, 0} = \varnothing$より、任意の$(t_1, t_2) \in R_{\alpha, 0}$について$(t_2, t_1) \in R_{\alpha, 0}$が成り立ちます。
+
+  $n \in \mathbb{N}$とし、任意の$(t_1, t_2) \in R_{\alpha, n}$について$(t_2, t_1) \in R_{\alpha, n}$が成り立つと仮定します。
+  すると、(\ref{eq.def.alpha.1})--(\ref{eq.def.alpha.8})より任意の$(t_1, t_2) \in R_{\alpha, n + 1}$は以下のいずれかであるため、
+  $(t_2, t_1) \in R_{\alpha, n + 1}$が成り立ちます。
+  \begin{enumerate}
+    \item ある$u \in L$が存在して$t_1 = t_2 = (\Type, u)$である場合、(\ref{eq.def.alpha.1})より$(t_2, t_1) \in R_{\alpha, n + 1}$です。
+    \item ある$x \in V$が存在して$t_1 = t_2 = (\Var, x)$である場合、(\ref{eq.def.alpha.2})より$(t_2, t_1) \in R_{\alpha, n + 1}$です。
+    \item ある$(t_{1, 1}, t_{1, 2}), (t_{2, 1}, t_{2, 2}) \in R_{\alpha, n}$が存在して
+      $t_1 = (\App, t_{1, 1}, t_{2, 1})$, $t_2 = (\App, t_{1, 2}, t_{2, 2})$である場合、
+      帰納法の仮定より$(t_{1, 2}, t_{1, 1}), (t_{2, 2}, t_{2, 1}) \in R_{\alpha, n}$が成り立つため、
+      (\ref{eq.def.alpha.3})より$(t_2, t_1) \in R_{\alpha, n + 1}$です。
+    \item ある$p \in \{\Abs, \Prod\}$, $x \in V$, $(t_{1, 1}, t_{1, 2}), (t_{2, 1}, t_{2, 2}) \in R_{\alpha, n}$が存在して
+      $t_1 = (p, x, t_{1, 1}, t_{2, 1})$, $t_2 = (p, x, t_{1, 2}, t_{2, 2})$である場合、
+      帰納法の仮定より$(t_{1, 2}, t_{1, 1}), (t_{2, 2}, t_{2, 1}) \in R_{\alpha, n}$が成り立つため、
+      (\ref{eq.def.alpha.4})--(\ref{eq.def.alpha.5})より$(t_2, t_1) \in R_{\alpha, n + 1}$です。
+    \item ある$p \in \{\Abs, \Prod\}$, $y_1, y_2 \in V$, $t_3 \in T$, $(t_{4, 1}, t_{4, 2}) \in \rename_{y_1, y_2}$が存在して
+      $t_1 = (p, y_1, t_3, t_{4, 1})$, $t_2 = (p, y_2, t_3, t_{4, 2})$である場合、
+      補題\ref{lemma.rename.sym}より$(t_{4, 2}, t_{4, 1}) \in \rename_{y_2, y_1}$が成り立つため、
+      (\ref{eq.def.alpha.6})--(\ref{eq.def.alpha.7})より$(t_2, t_1) \in R_{\alpha, n + 1}$です。
+    \item ある$t \in T$が存在して$(t_1, t), (t, t_2) \in R_{\alpha, n}$である場合、
+      帰納法の仮定より$(t_2, t), (t, t_1) \in R_{\alpha, n}$が成り立つため、
+      (\ref{eq.def.alpha.8})より$(t_2, t_1) \in R_{\alpha, n + 1}$です。
+  \end{enumerate}
+  したがって任意の$n \in \mathbb{N}$について$(t_1, t_2) \in R_{\alpha, n}$ならば$(t_2, t_1) \in R_{\alpha, n}$であるため、
+  (\ref{eq.def.alpha})より題意が従います。
+\end{proof}
+\begin{theorem}
+  \label{lemma.alpha.trans}
+  任意の$t_1, t_2, t_3 \in T$について、$(t_1, t_2), (t_2, t_3) \in R_\alpha$ならば$(t_1, t_3) \in R_\alpha$です。
+\end{theorem}
+\begin{proof}
+  定義(\ref{eq.def.alpha})より、
+  $(t_1, t_2) \in R_{\alpha, n_1}$となる$n_1 \in \mathbb{N}$と、
+  $(t_2, t_3) \in R_{\alpha, n_2}$となる$n_2 \in \mathbb{N}$が存在します。
+  $n = \max\{n_1, n_2\}$とおけば、補題\ref{lemma.alpha.subset}より
+  $(t_1, t_2), (t_2, t_3) \in R_{\alpha, n}$なので、
+  (\ref{eq.def.alpha.8})より$(t_1, t_3) \in R_{\alpha, n + 1}$、よって(\ref{eq.def.alpha})より$(t_1, t_3) \in R_\alpha$です。
+\end{proof}
+
+定理\ref{lemma.alpha.ref}, \ref{lemma.alpha.sym}, \ref{lemma.alpha.trans}より$R_\alpha$は$T$上の同値関係であり、
+$\alpha$-同値と呼ばれます。
+
+\subsection{集合\texorpdfstring{$R_\alpha$}{R\_α}のイメージ（\texorpdfstring{$\alpha$}{α}-同値）}
+視覚的に捉えやすいように、集合$T$の要素$t \in T$を図にします。たとえば
+\begin{equation}
+  \label{eq.example.tree}
+  t = \Bigl(\Abs, x, (\Type, 0), \bigl(\Prod, y, (\Var, x), (\Var, x)\bigr)\Bigr)
+\end{equation}
+は図\ref{fig.example.tree}のように表せます。
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[level distance=24pt]
+    \node {$\Abs$}
+      child {node {$x$}}
+      child {node {$\Type$}
+        child {node {$0$}}
+      }
+      child[missing]
+      child {node {$\Prod$}
+        child {node {$y$}}
+        child {node {$\Var$}
+          child {node {$x$}}
+        }
+        child {node {$\Var$}
+          child {node {$x$}}
+        }
+      };
+  \end{tikzpicture}
+  \caption{(\ref{eq.example.tree})の視覚化}
+  \label{fig.example.tree}
+\end{figure}
+
+$(\Abs, x, t_1, t_2)$は$x$を受け取って$t_2$を返す関数であり、$(\Prod, x, t_1, t_3)$はその型$t_1 \to t_3$だとお話ししました。
+ここで、同じ変数$x \in V$をもつ複数の$\Abs$, $\Prod$が入れ子になった場合、
+つまり$(p, x, t_1, t_2)$ ($p \in \{\Abs, \Prod\}$, $t_1, t_2 \in T$)の$t_2$内に
+$(q, x, t_3, t_4)$ ($q \in \{\Abs, \Prod\}$, $t_3, t_4 \in T$)が現れた場合のルールを決めておく必要があります。
+日本語で言うと、
+\begin{center}
+「$x \in \mathbb{R}$を受け取って『$y \in \mathbb{R}$を受け取って$x + y$を返す関数』を返す関数」
+\end{center}
+に$x = 10$を渡せば
+\begin{center}
+「$y \in \mathbb{R}$を受け取って$10 + y$を返す関数」
+\end{center}
+になりますが、
+\begin{center}
+「$x \in \mathbb{R}$を受け取って『$x \in \mathbb{R}$を受け取って$x + 1$を返す関数』を返す関数」
+\end{center}
+に$x = 10$を渡したら
+\begin{center}
+「$x \in \mathbb{R}$を受け取って$x + 1$を返す関数」\\
+「$x \in \mathbb{R}$を受け取って$10 + 1$を返す関数」
+\end{center}
+のどちらになるか分かりません。
+こんなとき、図\ref{fig.bound}のように最も近い$x$を指す方が、色々と都合が良いので、そうしています。
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[level distance=24pt]
+    \node (1) {}
+      child {node (11) {$\Abs$/$\Prod$} edge from parent[draw=none]
+        child {node (111) {$x$}}
+        child {node (112) {} edge from parent[draw=none]}
+        child[level distance=36pt] {node (113) {$\Abs$/$\Prod$} edge from parent[draw=none]
+          child[level distance=24pt] {node (1131) {$x$}}
+          child[level distance=24pt] {node (1132) {} edge from parent[draw=none]}
+          child[level distance=36pt] {node (1133) {$\Var$} edge from parent[draw=none]
+            child[level distance=24pt] {node (11331) {$x$}}
+          }
+        }
+      };
+    \draw[->, bend left=45, dashed] (11331) to (111);
+    \draw[->, bend left=30] (11331) to (1131);
+    \draw[dotted] (1) -- (11);
+    \draw (11) -- ($(11)!.5!(112)$);
+    \draw[dotted] ($(11)!.5!(112)$) -- (112);
+    \draw (11) -- ($(11)!1/3!(113)$);
+    \draw[dotted] ($(11)!1/3!(113)$) -- ($(11)!2/3!(113)$);
+    \draw ($(11)!2/3!(113)$) -- (113);
+    \draw (113) -- ($(113)!.5!(1132)$);
+    \draw[dotted] ($(113)!.5!(1132)$) -- (1132);
+    \draw (113) -- ($(113)!1/3!(1133)$);
+    \draw[dotted] ($(113)!1/3!(1133)$) -- ($(113)!2/3!(1133)$);
+    \draw ($(113)!2/3!(1133)$) -- (1133);
+  \end{tikzpicture}
+  \caption{$(\Var, x)$は最も近い$x$を指す。破線ではなく、実線を採用する}
+  \label{fig.bound}
+\end{figure}
+
+$\alpha$-変換とは、$t \in T$内に現れる$(p, x, t_1, t_2)$ ($p \in \{\Abs, \Prod\}$)に対して、
+意味を変えないよう変数$x$を別の変数$y$に置き換える操作です（図\ref{fig.alpha}）。
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[level distance=24pt]
+    \node (1) {}
+      child {node (11) {$\Abs$/$\Prod$} edge from parent[draw=none]
+        child {node {$x \mapsto y$}}
+        child {node (112) {} edge from parent[draw=none]}
+        child[level distance=36pt] {node (113) {$\Var$} edge from parent[draw=none]
+          child[level distance=24pt] {node {$x \mapsto y$}}
+        }
+      };
+    \draw[dotted] (1) -- (11);
+    \draw (11) -- ($(11)!.5!(112)$);
+    \draw[dotted] ($(11)!.5!(112)$) -- (112);
+    \draw (11) -- ($(11)!1/3!(113)$);
+    \draw[dotted] ($(11)!1/3!(113)$) -- ($(11)!2/3!(113)$);
+    \draw ($(11)!2/3!(113)$) -- (113);
+  \end{tikzpicture}
+  \caption{$\alpha$-変換}
+  \label{fig.alpha}
+\end{figure}
+前に挙げた例でいうと、(\ref{eq.alpha.example.1})を(\ref{eq.alpha.example.2})に書き換える操作や、その逆がこれにあたります。\ref{sec.alpha}節の$R_\alpha$は、有限回の$\alpha$-変換で$t_1$を$t_2$に変換できるとき、かつそのときに限り$(t_1, t_2) \in R_\alpha$が成り立つように定義されており、他の文献では普通$t_1 =_\alpha t_2$や$t_1 \equiv_\alpha t_2$と書かれます。
+
+このとき、注意が必要な場面が2つあります（図\ref{fig.alpha.pitfall}）。
+\ref{sec.alpha}節の定義はこれらを慎重に避けています。
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[level distance=24pt]
+    \node (1) {}
+      child {node (11) {$\Abs$/$\Prod$} edge from parent[draw=none]
+        child {node (111) {$x \mapsto y$}}
+        child {node (112) {} edge from parent[draw=none]}
+        child[level distance=36pt] {node (113) {$\Abs$/$\Prod$} edge from parent[draw=none]
+          child[level distance=24pt] {node (1131) {$y$}}
+          child[level distance=24pt] {node (1132) {} edge from parent[draw=none]}
+          child {node (1133) {$\Var$} edge from parent[draw=none]
+            child[level distance=24pt] {node (11331) {$x \mapsto y$}}
+          }
+        }
+      };
+    \draw[dotted] (1) -- (11);
+    \draw (11) -- ($(11)!.5!(112)$);
+    \draw[dotted] ($(11)!.5!(112)$) -- (112);
+    \draw (11) -- ($(11)!1/3!(113)$);
+    \draw[dotted] ($(11)!1/3!(113)$) -- ($(11)!2/3!(113)$);
+    \draw ($(11)!2/3!(113)$) -- (113);
+    \draw (113) -- ($(113)!.5!(1132)$);
+    \draw[dotted] ($(113)!.5!(1132)$) -- (1132);
+    \draw (113) -- ($(113)!1/3!(1133)$);
+    \draw[dotted] ($(113)!1/3!(1133)$) -- ($(113)!2/3!(1133)$);
+    \draw ($(113)!2/3!(1133)$) -- (1133);
+    \draw[->, bend left=45, name path=old] (11331) to (111);
+    \path[name path=vline] ($(1131)!.5!(1132)$) -- +(0, -40pt);
+    \draw[->, bend left=30, name path=new] (11331) to (1131);
+    \node[
+      name intersections={of=vline and old, by=old},
+      name intersections={of=vline and new, by=new}
+    ] at ($(old)!.5!(new)$) {$\Uparrow$};
+
+    \node[right=192pt of 1] (2) {}
+      child {node (21) {$\Abs$/$\Prod$} edge from parent[draw=none]
+        child {node (211) {$y$}}
+        child {node (212) {} edge from parent[draw=none]}
+        child[level distance=36pt] {node (213) {$\Abs$/$\Prod$} edge from parent[draw=none]
+          child[level distance=24pt] {node (2131) {$x \mapsto y$}}
+          child[level distance=24pt] {node (2132) {} edge from parent[draw=none]}
+          child {node (2133) {$\Var$} edge from parent[draw=none]
+            child[level distance=24pt] {node (21331) {$y$}}
+          }
+        }
+      };
+    \draw[dotted] (2) -- (21);
+    \draw (21) -- ($(21)!.5!(212)$);
+    \draw[dotted] ($(21)!.5!(212)$) -- (212);
+    \draw (21) -- ($(21)!1/3!(213)$);
+    \draw[dotted] ($(21)!1/3!(213)$) -- ($(21)!2/3!(213)$);
+    \draw ($(21)!2/3!(213)$) -- (213);
+    \draw (213) -- ($(213)!.5!(2132)$);
+    \draw[dotted] ($(213)!.5!(2132)$) -- (2132);
+    \draw (213) -- ($(213)!1/3!(2133)$);
+    \draw[dotted] ($(213)!1/3!(2133)$) -- ($(213)!2/3!(2133)$);
+    \draw ($(213)!2/3!(2133)$) -- (2133);
+    \draw[->, bend left=45, name path=old] (21331) to (211);
+    \path[name path=vline] ($(2131)!.5!(2132)$) -- +(0, -38pt);
+    \draw[->, bend left=30, name path=new] (21331) to (2131);
+    \node[
+      name intersections={of=vline and old, by=old},
+      name intersections={of=vline and new, by=new}
+    ] at ($(old)!.5!(new)$) {$\Uparrow$};
+  \end{tikzpicture}
+  \caption{誤った$\alpha$-変換によって意味が変わってしまう場合}
+  \label{fig.alpha.pitfall}
+\end{figure}
+
+\section{Calculus of constructions}
+本章では$L = \{0\}$とします。
+\subsection{統語論}
+\label{sec.def.coc}
+任意の$t \in T$に対し、集合$\FV(t) \subset V$を以下で帰納的に定義します：
+\begin{align}
+  \FV(\Type, 0) &\coloneq \varnothing, \\
+  \FV(\Var, x) &\coloneq \{x\} \quad \text{for all $x \in V$}, \\
+  \FV(\App, t_1, t_2) &\coloneq \FV(t_1) \cup \FV(t_2) \quad \text{for all $t_1, t_2 \in T$}, \\
+  \FV(p, x, t_1, t_2) &\coloneq \FV(t_1) \cup (\FV(t_2) \setminus \{x\})
+  \quad \text{for all $p \in \{\Abs, \Prod\}$, $x \in V$, $t_1, t_2 \in T$}.
+\end{align}
+
+任意の$x \in V$, $t \in T$に対し、
+集合$\subst_{x, t}' \subset T \times T$を以下で定義します：
+\begin{equation}
+  \subst_{x, t}' \coloneq \bigcup_{n = 0}^\infty \subst_{x, t, n}',
+\end{equation}
+ただし$\subst_{x, t, 0}' \coloneq \varnothing$であり、任意の$n \in \mathbb{N}$について
+\begin{align}
+  \subst_{x, t, n + 1}' &\coloneq \bigl\{ \bigl((\Type, 0), (\Type, 0)\bigr) \bigr\} \\
+  \label{subst.var}
+  &\quad\cup \bigl\{ \bigl((\Var, x), t\bigr) \bigr\}
+  \cup \bigl\{ \bigl((\Var, y), (\Var, y)\bigr) \bigm| y \in V \setminus \{x\} \bigr\} \\
+  &\quad\cup \bigl\{ \bigl((\App, t_{1, 1}, t_{2, 1}), (\App, t_{1, 2}, t_{2, 2})\bigr) \bigm| (t_{1, 1}, t_{1, 2}), (t_{2, 1}, t_{2, 2}) \in \subst_{x, t, n}' \bigr\} \\
+  &\quad\cup \bigl\{ \bigl((p, y, t_{1, 1}, t_{2, 1}), (p, y, t_{1, 2}, t_{2, 2})\bigr) \bigm| \\
+  &\qquad\text{$p \in \{\Abs, \Prod\}$, $y \in V \setminus \{x\}$, $y \not\in \FV(t)$, $(t_{1, 1}, t_{1, 2}), (t_{2, 1}, t_{2, 2}) \in \subst_{x, t, n}'$} \bigr\}.
+\end{align}
+
+\begin{lemma}
+  \label{lemma.subst.1}
+  任意の$x \in V$, $t, t_1 \in T$に対し、
+  ある$t_1', t_2 \in T$が存在して$(t_1, t_1') \in R_\alpha$かつ$(t_1', t_2) \in \subst_{x, t}'$です。
+\end{lemma}
+
+\begin{lemma}
+  \label{lemma.subst.2}
+  任意の$x \in V$, $t, t' \in T$,
+  $(t_1, t_2) \in \subst_{x, t}'$, $(t_1', t_2') \in \subst_{x, t'}'$について、
+  $(t, t'), (t_1, t_1') \in R_\alpha$ならば$(t_2, t_2') \in R_\alpha$です。
+\end{lemma}
+
+同値関係$R_\alpha$による$T$の商集合を
+\begin{align}
+  \mathcal{T} &\coloneq \{[t] \mid t \in T\} \\
+  \text{where}\quad [t] &\coloneq \{ t' \in T \mid (t, t') \in R_\alpha \} \quad\text{for all $t \in T$}
+\end{align}
+とおくと、補題\ref{lemma.subst.1}, \ref{lemma.subst.2}より、
+任意の$x \in V$, $S \in \mathcal{T}$に対して関数$\subst_{x, S} \colon \mathcal{T} \to \mathcal{T}$を
+$\subst_{x, S} [t_1] = [t_2]$ for all $t \in S$ and $(t_1, t_2) \in \subst_{x, t}'$となるよう定めることができます。
+これから$[~]$のすぐ内側にある$(~)$は省略し、たとえば$[(\Type, 0)]$を単に$[\Type, 0]$と書くことにします。
+また、本章では$L = \{0\}$としたため$(\Type, 1) \not\in T$ですが、特別に$[\Type, 1] \coloneq \{(\Type, 1)\}$と定め、
+さらに$\mathcal{T}_+ \coloneq \mathcal{T} \cup \{[\Type, 1]\}$とおきます。
+さて、いよいよ3つの集合$\ty$, $\eq$, $\ctx$を以下で定義します：
+\begin{alignat}{2}
+  \ty &\coloneq \bigcup_{n = 0}^\infty \ty_n &&\subset \ctx \times \mathcal{T} \times \mathcal{T}_+, \\
+  \eq &\coloneq \bigcup_{n = 0}^\infty \eq_n &&\subset \ctx \times \mathcal{T} \times \mathcal{T}, \\
+  \ctx &\coloneq \bigcup_{n = 0}^\infty \ctx_n &&\subset \{\varnothing\} \cup (\ctx \times V \times \mathcal{T}),
+\end{alignat}
+ただし$\ty_0 \coloneq \eq_0 \coloneq \ctx_0 \coloneq \varnothing$であり、任意の$n \in \mathbb{N}$に対し
+\begin{align}
+  \label{def.ty.0}
+  \ty_{n + 1} &\coloneq \bigl\{\bigl(\varnothing, [\Type, 0], [\Type, 1]\bigr) \bigr\} \\
+  \label{def.ty.var}
+  &\quad\cup \bigl\{ \bigl(\bigl(\Gamma, x, [t]\bigr), [\Var, x], [t]\bigr) \bigm| \bigl(\Gamma, x, [t]\bigr) \in \ctx_n \bigr\} \\
+  \label{def.ty.weak}
+  &\quad\cup \bigl\{ \bigl(\bigl(\Gamma, x, [t_1]\bigr), [t_2], [t_3]\bigr) \bigm| \bigl(\Gamma, x, [t_1]\bigr) \in \ctx_n, \bigl(\Gamma, [t_2], [t_3]\bigr) \in \ty_n \bigr\} \\
+  \label{def.ty.app}
+  &\quad\cup \bigl\{ \bigl(\Gamma, [\App, t_1, t_2], \subst_{x, [t_2]} [t_3]\bigr) \bigm| \\
+  &\qquad \bigl(\Gamma, [t_1], [\Prod, x, t_4, t_3]\bigr), \bigl(\Gamma, [t_2], [t_4]\bigr) \in \ty_n \bigr\} \\
+  &\quad\cup \bigl\{ \bigl(\Gamma, [\Abs, x, t_1, t_2], [\Prod, x, t_1, t_3]\bigr) \bigm| \\
+  &\qquad \bigl(\bigl(\Gamma, x, [t_1]\bigr), [t_2], [t_3]\bigr), \bigl(\bigl(\Gamma, x, [t_1]\bigr), [t_3], [\Type, u]\bigr) \in \ty_n \bigr\} \\
+  \label{def.ty.prod}
+  &\quad\cup \bigl\{
+    \bigl(\Gamma, [\Prod, x, t_1, t_2], [\Type, u]\bigr) \bigm|
+    \bigl(\bigl(\Gamma, x, [t_1]\bigr), [t_2], [\Type, u]\bigr) \in \ty_n
+  \bigr\} \\
+  &\quad\cup \bigl\{ \bigl(\Gamma, [t_1], [t_3]\bigr) \mid \text{$\bigl(\Gamma, [t_1], [t_2]\bigr) \in \ty_n$, $\bigl(\Gamma, [t_2], [t_3]\bigr) \in \eq_n$} \bigr\}, \\
+  \eq_{n + 1} &\coloneq \bigl\{ \bigl(\Gamma, [t_1], [t_1]\bigr) \bigm| \bigl(\Gamma, [t_1], [t_2]\bigr) \in \ty_n \bigr\} \\
+  &\quad\cup \bigl\{ \bigl(\Gamma, [t_2], [t_1]\bigr) \bigm| \bigl(\Gamma, [t_1], [t_2]\bigr) \in \eq_n \bigr\} \\
+  &\quad\cup \bigl\{ \bigl(\Gamma, [t_1], [t_3]\bigr) \bigm| \bigl(\Gamma, [t_1], [t_2]\bigr), \bigl(\Gamma, [t_2], [t_3]\bigr) \in \eq_n \bigr\} \\
+  &\quad\cup \bigl\{ \bigl(\Gamma, [\App, (\Abs, x, t_1, t_2), t_3], \subst_{x, [t_3]} [t_2] \bigr) \bigm| \\
+  &\qquad \bigl(\Gamma, [\App, (\Abs, x, t_1, t_2), t_3], t_4 \bigr) \in \ty_n \bigr\} \\
+  &\quad\cup \bigl\{ \bigl(\Gamma, [\Abs, x, t_1, (\App, t_2, (\Var, x))], [t_2]\bigr) \bigm| \\
+  &\qquad \text{$\bigl(\Gamma, [t_2], [\Prod, x, t_1, t_3]\bigr) \in \ty_n$, $x \not\in \FV(t_2)$} \bigr\} \\
+  &\quad\cup \bigl\{ \bigl(\Gamma, [\App, t_1, t_2], [\App, t_1', t_2']\bigr) \bigm| \\
+  &\qquad \text{$\bigl(\Gamma, [\App, t_1, t_2], [t_3]\bigr) \in \ty_n$, $\bigl(\Gamma, [t_1], [t_1']\bigr), \bigl(\Gamma, [t_2], [t_2']\bigr) \in \eq_n$} \bigr\} \\
+  &\quad\cup \bigl\{ \bigl(\Gamma, [p, x, t_1, t_2], [p, x, t_1', t_2']\bigr) \bigm| \\
+  &\qquad \text{$p \in \{\Abs, \Prod\}$, $\bigl(\Gamma, [p, x, t_1, t_2], t_3\bigr) \in \ty_n$,} \\
+  &\qquad \bigl(\Gamma, [t_1], [t_1']\bigr), \bigl(\bigl(\Gamma, x, [t_1]\bigr), [t_2], [t_2']\bigr) \in \eq_n \bigr\}, \\
+  \label{def.ctx}
+  \ctx_{n + 1} &\coloneq \{ \varnothing \}
+  \cup \bigl\{ \bigl(\Gamma, x, [t]\bigr) \bigm| \text{$x \in V$, $\bigl(\Gamma, [t], [\Type, u]\bigr) \in \ty_n$, $x \not\in \dom\Gamma$} \bigr\},
+\end{align}
+ただし任意の$\Gamma \in \ctx$に対して$\dom \Gamma \subset V$は以下で帰納的に定められるものとします：
+\begin{align}
+  \dom \varnothing &\coloneq \varnothing, \\
+  \dom \bigl(\Gamma, x, [t]\bigr) &\coloneq (\dom \Gamma) \cup \{x\} \quad\text{for all $\bigl(\Gamma, x, [t]\bigr) \in \ctx$.}
+\end{align}
+
+\begin{theorem}
+  任意の$[t_1], [t_1'] \in \mathcal{T}$, $[t_2] \in \mathcal{T}_+$について、
+  $(\Gamma, [t_1], [t_2]) \in \ty$かつ$(\Gamma, [t_1], [t_1']) \in \eq$ならば$(\Gamma, [t_1'], [t_2]) \in \ty$です。
+\end{theorem}
+
+% \begin{theorem}
+%   \label{conj.decidability}
+%   以下の問いに有限時間で必ず正しく答えるアルゴリズムが存在します：与えられた任意の$\Gamma \in \ctx$, $t_1, t_2 \in T$に対して、
+%   $(\Gamma, [t_1], [t_2]) \in \ty$が成り立つかどうか判定せよ。
+% \end{theorem}
+% \begin{theorem}
+%   \label{conj.consistency}
+%   $x \in V$とします。以下を満たす$S \in \mathcal{T}$は存在しません。
+%   \begin{equation}
+%     \bigl(\varnothing, S, [\Prod, x, (\Type, 0), (\Var, x)]\bigr) \in \ty.
+%   \end{equation}
+% \end{theorem}
+
+\subsection{意味論}
+依存関数(dependent function)とは何でしょうか？
+ふつう集合論で関数$f \colon A \to B$というとき、
+以下の2つを満たす集合$f \subset A \times B$を考えています。
+\begin{itemize}
+  \item 任意の$\alpha \in A$に対し、ある$\beta \in B$が存在して$(\alpha, \beta) \in f$である。
+  \item 任意の$(\alpha_1, \beta_1), (\alpha_2, \beta_2) \in f$について、$\alpha_1 = \alpha_2$ならば$\beta_1 = \beta_2$である。
+\end{itemize}
+これはすぐに依存関数へと拡張されます。$(B_\alpha)_{\alpha \in A}$を$A$で添字付けられた集合族としたとき、
+以下の2つを満たす集合$f \subset A \times \bigcup_{\alpha \in A} B_\alpha$が依存関数です。
+\begin{itemize}
+  \item 任意の$\alpha \in A$に対し、ある$\beta \in B_\alpha$が存在して$(\alpha, \beta) \in f$である。
+  \item 任意の$(\alpha_1, \beta_1), (\alpha_2, \beta_2) \in f$について、$\alpha_1 = \alpha_2$ならば$\beta_1 = \beta_2$である。
+\end{itemize}
+
+$\rho$を各$x \in V$に集合$\rho(x)$を割り当てる写像とし、
+各$[t] \in \mathcal{T}$に対し集合$\llbracket t \rrbracket_\rho$を以下で帰納的に定義します。
+\begin{itemize}
+  \item 任意の$\rho$について、$\llbracket \Type, 0 \rrbracket_\rho \coloneq \{\varnothing, \{\varnothing\}\}$とします。
+  \item 任意の$\rho$について、$\llbracket \Var, x \rrbracket_\rho \coloneq \rho(x)$とします。
+  \item 任意の$\rho$について、$\llbracket \App, t_1, t_2 \rrbracket_\rho$は
+    $(\llbracket t_2 \rrbracket_\rho, b) \in \llbracket t_1 \rrbracket_\rho$を満たす$b$全体の集合とします。
+  \item 任意の$\rho$について、$\llbracket \Abs, x, t_1, t_2 \rrbracket_\rho$は以下を満たす$(\alpha, b)$全体の集合とします。
+    \begin{itemize}
+      \item $\alpha \in \llbracket t_1 \rrbracket_\rho$である。
+      \item $b \in \llbracket t_2 \rrbracket_{\rho,x \mapsto \alpha}$である。
+    \end{itemize}
+  \item 任意の$\rho$について、
+    \begin{equation}
+      \llbracket \Prod, x, t_1, t_2 \rrbracket_\rho
+      \coloneq \Biggl\{ \bigcup_{(\alpha, \beta) \in f} \bigcup_{b \in \beta} \{(\alpha, b)\} \Biggm|
+        \text{$f \subset \llbracket t_1 \rrbracket_\rho \times \bigcup_{\alpha \in \llbracket t_1 \rrbracket_\rho} \llbracket t_2 \rrbracket_{\rho, x \mapsto \alpha}$は依存関数}
+      \Biggr\}
+    \end{equation}
+    とします。
+\end{itemize}
+ただし$\rho, x \mapsto \alpha$は$\rho$を$x \mapsto \alpha$で更新した写像$\rho'$、すなわち
+\begin{align}
+  \rho'(x') = \begin{cases}
+    \alpha & \text{if $x = x'$} \\
+    \rho(x') & \text{if $x \neq x'$}
+  \end{cases}
+\end{align}
+です。
+
+\end{document}
