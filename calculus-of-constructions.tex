@@ -5,6 +5,13 @@
 \usepackage{mathtools, stmaryrd}
 \usepackage[colorlinks]{hyperref}
 \usepackage{enumitem}
+\makeatletter
+  \newcommand\itemprime{
+    \stepcounter{enumi}
+    \item[(\roman{enumi}\textquotesingle)]
+    \def\@currentlabel{(\roman{enumi}\textquotesingle)}
+  }
+\makeatother
 
 \usepackage{tikz}
 \usetikzlibrary{positioning, calc, intersections}
@@ -327,12 +334,15 @@ $(q, x, t_3, t_4)$ ($q \in \{\Abs, \Prod\}$, $t_3, t_4 \in T$)が現れた場合
 「$x \in \mathbb{R}$を受け取って『$x \in \mathbb{R}$を受け取って$x + 1$を返す関数』を返す関数」
 \end{center}
 に$x = 10$を渡したら
-\begin{center}
-「$x \in \mathbb{R}$を受け取って$x + 1$を返す関数」\\
-「$x \in \mathbb{R}$を受け取って$10 + 1$を返す関数」
-\end{center}
+\begin{gather}
+\label{example.bind.inner}
+\text{「$x \in \mathbb{R}$を受け取って$x + 1$を返す関数」} \\
+\label{example.bind.outer}
+\text{「$x \in \mathbb{R}$を受け取って$10 + 1$を返す関数」}
+\end{gather}
 のどちらになるか分かりません。
 こんなとき、図\ref{fig.bound}のように最も近い$x$を指す方が、色々と都合が良いので、そうしています。
+上の例でいうと、(\ref{example.bind.outer})ではなく(\ref{example.bind.inner})を採用するということです。
 \begin{figure}[ht]
   \centering
   \begin{tikzpicture}[level distance=24pt]
@@ -563,6 +573,10 @@ $\subst_{x, S} [t_1] = [t_2]$ for all $t \in S$ and $(t_1, t_2) \in \subst_{x, t
 \end{align}
 
 \begin{theorem}
+  任意の$[t_1], [t_2], [t_2'] \in \mathcal{T}$について、
+  $(\Gamma, [t_1], [t_2]), (\Gamma, [t_1], [t_2']) \in \ty$ならば$(\Gamma, [t_2'], [t_2]) \in \eq$です。
+\end{theorem}
+\begin{theorem}
   任意の$[t_1], [t_1'] \in \mathcal{T}$, $[t_2] \in \mathcal{T}_+$について、
   $(\Gamma, [t_1], [t_2]) \in \ty$かつ$(\Gamma, [t_1], [t_1']) \in \eq$ならば$(\Gamma, [t_1'], [t_2]) \in \ty$です。
 \end{theorem}
@@ -581,37 +595,42 @@ $\subst_{x, S} [t_1] = [t_2]$ for all $t \in S$ and $(t_1, t_2) \in \subst_{x, t
 % \end{theorem}
 
 \subsection{意味論}
-依存関数(dependent function)とは何でしょうか？
 ふつう集合論で関数$f \colon A \to B$というとき、
-以下の2つを満たす集合$f \subset A \times B$を考えています。
-\begin{itemize}
-  \item 任意の$\alpha \in A$に対し、ある$\beta \in B$が存在して$(\alpha, \beta) \in f$である。
-  \item 任意の$(\alpha_1, \beta_1), (\alpha_2, \beta_2) \in f$について、$\alpha_1 = \alpha_2$ならば$\beta_1 = \beta_2$である。
-\end{itemize}
-これはすぐに依存関数へと拡張されます。$(B_\alpha)_{\alpha \in A}$を$A$で添字付けられた集合族としたとき、
-以下の2つを満たす集合$f \subset A \times \bigcup_{\alpha \in A} B_\alpha$が依存関数です。
-\begin{itemize}
-  \item 任意の$\alpha \in A$に対し、ある$\beta \in B_\alpha$が存在して$(\alpha, \beta) \in f$である。
-  \item 任意の$(\alpha_1, \beta_1), (\alpha_2, \beta_2) \in f$について、$\alpha_1 = \alpha_2$ならば$\beta_1 = \beta_2$である。
-\end{itemize}
+以下の\ref{item.function.exist}, \ref{item.function.unique}を満たす集合$f \subset A \times B$を考えています。
+\begin{enumerate}[label=(\roman*)]
+  \item\label{item.function.exist} 任意の$\alpha \in A$に対し、ある$\beta \in B$が存在して$(\alpha, \beta) \in f$。
+  \item\label{item.function.unique} 任意の$(\alpha_1, \beta_1), (\alpha_2, \beta_2) \in f$について、$\alpha_1 = \alpha_2$ならば$\beta_1 = \beta_2$。
+\end{enumerate}
+これはすぐに依存関数dependent functionへ拡張できます。$(B_\alpha)_{\alpha \in A}$を$A$で添字付けられた集合族としたとき、
+\newcommand{\optprime}{\ifnum\value{enumi}=1 $'$\fi}
+以下の\ref{item.function.dep.exist}, \ref{item.function.dep.unique}を満たす集合$f \subset A \times \bigcup_{\alpha \in A} B_\alpha$が依存関数であり、
+$f \colon (\alpha \in A) \to B_\alpha$と書きます。
+\begin{enumerate}[label=(\roman*)\protect\optprime]
+  \itemprime\label{item.function.dep.exist} 任意の$\alpha \in A$に対し、ある$\beta \in B_\alpha$が存在して$(\alpha, \beta) \in f$。
+  \item\label{item.function.dep.unique} 任意の$(\alpha_1, \beta_1), (\alpha_2, \beta_2) \in f$について、$\alpha_1 = \alpha_2$ならば$\beta_1 = \beta_2$。
+\end{enumerate}
 
 $\rho$を各$x \in V$に集合$\rho(x)$を割り当てる写像とし、
 各$[t] \in \mathcal{T}$に対し集合$\llbracket t \rrbracket_\rho$を以下で帰納的に定義します。
 \begin{itemize}
   \item 任意の$\rho$について、$\llbracket \Type, 0 \rrbracket_\rho \coloneq \{\varnothing, \{\varnothing\}\}$とします。
-  \item 任意の$\rho$について、$\llbracket \Var, x \rrbracket_\rho \coloneq \rho(x)$とします。
-  \item 任意の$\rho$について、$\llbracket \App, t_1, t_2 \rrbracket_\rho$は
-    $(\llbracket t_2 \rrbracket_\rho, b) \in \llbracket t_1 \rrbracket_\rho$を満たす$b$全体の集合とします。
-  \item 任意の$\rho$について、$\llbracket \Abs, x, t_1, t_2 \rrbracket_\rho$は以下を満たす$(\alpha, b)$全体の集合とします。
-    \begin{itemize}
-      \item $\alpha \in \llbracket t_1 \rrbracket_\rho$である。
-      \item $b \in \llbracket t_2 \rrbracket_{\rho,x \mapsto \alpha}$である。
-    \end{itemize}
-  \item 任意の$\rho$について、
+  \item 任意の$\rho$と$x \in V$について、$\llbracket \Var, x \rrbracket_\rho \coloneq \rho(x)$とします。
+  \item 任意の$\rho$と$[t_1], [t_2] \in \mathcal{T}$について、$\llbracket \App, t_1, t_2 \rrbracket_\rho
+    \coloneq \{ b \mid (\llbracket t_2 \rrbracket_\rho, b) \in \llbracket t_1 \rrbracket_\rho \}$とします。
+  \item 任意の$\rho$と$x \in V$, $[t_1], [t_2] \in \mathcal{T}$について、
+    \begin{equation}
+      \llbracket \Abs, x, t_1, t_2 \rrbracket_\rho
+      \coloneq \bigl\{ (\alpha, b) \bigm|
+        \alpha \in \llbracket t_1 \rrbracket_\rho,
+        b \in \llbracket t_2 \rrbracket_{\rho,x \mapsto \alpha}
+      \bigr\}
+    \end{equation}
+    とします。
+  \item 任意の$\rho$と$x \in V$, $[t_1], [t_2] \in \mathcal{T}$について、
     \begin{equation}
       \llbracket \Prod, x, t_1, t_2 \rrbracket_\rho
       \coloneq \Biggl\{ \bigcup_{(\alpha, \beta) \in f} \bigcup_{b \in \beta} \{(\alpha, b)\} \Biggm|
-        \text{$f \subset \llbracket t_1 \rrbracket_\rho \times \bigcup_{\alpha \in \llbracket t_1 \rrbracket_\rho} \llbracket t_2 \rrbracket_{\rho, x \mapsto \alpha}$は依存関数}
+        f \colon (\alpha \in \llbracket t_1 \rrbracket_\rho) \to \bigcup_{\alpha \in \llbracket t_1 \rrbracket_\rho} \llbracket t_2 \rrbracket_{\rho, x \mapsto \alpha}
       \Biggr\}
     \end{equation}
     とします。
@@ -623,6 +642,103 @@ $\rho$を各$x \in V$に集合$\rho(x)$を割り当てる写像とし、
     \rho(x') & \text{if $x \neq x'$}
   \end{cases}
 \end{align}
-です。
+です。さらに、$\rho$と$\Gamma \in \ctx$の間の関係$\rho \vDash \Gamma$を以下で帰納的に定義します。
+\begin{itemize}
+  \item $\Gamma = \varnothing$の場合、常に$\rho \vDash \Gamma$とします。
+  \item $\Gamma = (\Gamma', x, [t])$の場合、
+    $\rho \vDash \Gamma'$かつ$\rho(x) \in \llbracket t \rrbracket_\rho$のとき、
+    かつそのときに限り$\rho \vDash \Gamma$とします。
+\end{itemize}
+\begin{lemma}
+  任意の$\rho$と$x \in V$, $t_1, t_2, t_3 \in T$, $(t_4, t_5) \in \subst_{x, t_2}'$について、
+  $\llbracket t_1 \rrbracket_\rho \in \llbracket \Prod, x, t_3, t_4 \rrbracket_\rho$かつ$\llbracket t_2 \rrbracket_\rho \in \llbracket t_3 \rrbracket_\rho$
+  ならば$\llbracket \App, t_1, t_2 \rrbracket_\rho \in \llbracket t_5 \rrbracket_\rho$です。
+\end{lemma}
+
+他の文献で一般的に使われる記法や表現を挙げておきます：
+\begin{itemize}
+  \item $(\Gamma, [t_1], [t_2]) \in \ty$の代わりに、$\Gamma \vdash [t_1] : [t_2]$と書きます。
+  \item $(\Gamma, [t_1], [t_2]) \in \eq$の代わりに、$\Gamma \vdash [t_1] = [t_2]$と書きます。
+  \item $\rho \vDash \Gamma$のとき「$\rho$は$\Gamma$を充足する」といいます。
+  \item $\Gamma$を充足する任意の$\rho$について$\llbracket t_1 \rrbracket_\rho \in \llbracket t_2 \rrbracket_\rho$が成り立つことを、$\Gamma \vDash [t_1] : [t_2]$と書きます。
+    ただし、$\Gamma \vDash [t_1] : [\Type, 1]$は常に成り立つものとします。
+  \item $\Gamma$を充足する任意の$\rho$について$\llbracket t_1 \rrbracket_\rho = \llbracket t_2 \rrbracket_\rho$が成り立つことを、$\Gamma \vDash [t_1] = [t_2]$と書きます。
+\end{itemize}
+
+
+\subsection{Curry-Howard同型対応}
+本章では、$\ty$という構造を備えた集合$\mathcal{T}$を定義しました。
+これはcalculus of constructionsと呼ばれ、いくつかの数学的命題の証明を書き表わす能力を持っています。
+簡単な例をみていきます。
+
+まず、任意の$\Gamma \in \ctx$と$[t_1], [t_2] \in \mathcal{T}$について、
+$(\Gamma, [t_1], [t_2]) \in \ty$を「仮定$\Gamma$の下で$[t_1]$は型$[t_2]$をもつ」と読みます。
+このとき$(\Gamma, [t_2], [\Type, 1]) \in \ty$ならばさらに「仮定$\Gamma$の下で$[t_1]$は述語である」といいます。
+たとえば、適当な$x_1 \in V$をとって
+\begin{equation}
+  \label{example.1.1}
+  \Gamma_1 \coloneq \bigl(\varnothing, x_1, [\Type, 0]\bigr)
+\end{equation}
+とおけば、(\ref{def.ty.0}), (\ref{def.ctx})より$\Gamma_1 \in \ctx$であり、(\ref{def.ty.var})より
+\begin{equation}
+  \label{example.1.2}
+  \bigl(\Gamma_1, [\Var, x_1], [\Type, 0]\bigr) \in \ty
+\end{equation}
+ですから「仮定$\Gamma_1$のもとで$[\Var, x_1]$は型$[\Type, 0]$をもつ」と読め、
+なおかつ(\ref{def.ty.0}), (\ref{def.ty.weak})より
+\begin{equation}
+  \label{example.1.3}
+  (\Gamma_1, [\Type, 0], [\Type, 1]) \in \ty
+\end{equation}
+ですから
+「仮定$\Gamma_1$のもとで$[\Var, x_1]$は述語である」ということになります。
+また、
+$\Gamma \in \ctx$と$[t_2] \in \mathcal{T}$が$(\Gamma, [t_2], [\Type, 0]) \in \ty$を満たすとき、
+$(\Gamma, [t_1], [t_2]) \in \ty$となる$[t_1] \in \mathcal{T}$が存在することを「仮定$\Gamma$の下で$[t_2]$は真である」といいます。
+たとえば、上の例(\ref{example.1.1})に続けて相異なる$x_2, y_1, y_2, y_3 \in V \setminus \{x_1\}$をとって
+\begin{align}
+  \Gamma_2 &\coloneq \bigl(\Gamma_1, x_2, [\Type, 0]\bigr), \\
+  \Gamma_3 &\coloneq \bigl(\Gamma_2, y_1, [\Var, x_1]\bigr) \\
+  \Gamma_4 &\coloneq \bigl(\Gamma_3, y_2, [\Prod, y_3, (\Var, x_1), (\Var, x_2)]\bigr),
+\end{align}
+とおくと、
+(\ref{def.ctx}), (\ref{example.1.3})より$\Gamma_2 \in \ctx$ですから、
+(\ref{def.ty.weak}), (\ref{example.1.2})より
+$(\Gamma_2, [\Var, x_1], [\Type, 0]) \in \ty$であり、
+(\ref{def.ctx})より$\Gamma_3 \in \ctx$、
+よって(\ref{def.ty.weak})より$(\Gamma_3, [\Var, x_1], [\Type, 0]) \in \ty$なので
+(\ref{def.ctx})より\begin{equation}
+  \label{example.1.4}
+  (\Gamma_3, y_3, [\Var, x_1]) \in \ctx
+\end{equation}
+です。一方(\ref{def.ty.var})より$(\Gamma_2, [\Var, x_2], [\Type, 0]) \in \ty$なので、(\ref{def.ty.weak})より
+\begin{equation}
+  \label{example.1.5}
+  (\Gamma_3, [\Var, x_2], [\Type, 0]) \in \ty
+\end{equation}
+です。(\ref{def.ty.weak}), (\ref{example.1.4}), (\ref{example.1.5})より
+$((\Gamma_3, y_3, [\Var, x_1]), [\Var, x_2], [\Type, 0]) \in \ty$なので、
+(\ref{def.ty.prod})より
+\begin{equation}
+  \bigl(\Gamma_3, [\Prod, y_3, (\Var, x_1), (\Var, x_2)], [\Type, 0]\bigr) \in \ty,
+\end{equation}
+よって(\ref{def.ctx})より$\Gamma_4 \in \ctx$が分かります。
+(\ref{def.ty.var}), (\ref{def.ty.weak})より
+\begin{gather}
+  \bigl(\Gamma_4, [\Var, y_1], [\Var, x_1]\bigr) \in \ty, \\
+  \bigl(\Gamma_4, [\Var, y_2], [\Prod, y_3, (\Var, x_1), (\Var, x_2)]\bigr) \in \ty
+\end{gather}
+ですから、(\ref{def.ty.app})より
+\begin{equation}
+  \label{example.1.7}
+  \bigl(\Gamma_4, [\App, (\Var, y_2), (\Var, y_1)], \subst_{y_3, [\Var, y_1]} [\Var, x_2]\bigr) \in \ty
+\end{equation}
+です。(\ref{subst.var})より$((\Var, x_2), (\Var, x_2)) = \subst_{y_3, (\Var, y_1)}'$
+なので$\subst_{y_3, [\Var, y_1]} [\Var, x_2] = [\Var, x_2]$、つまり
+\begin{equation}
+  \label{example.1.8}
+  \bigl(\Gamma_4, [\App, (\Var, y_2), (\Var, y_1)], [\Var, x_2]\bigr) \in \ty
+\end{equation}
+であり、「仮定$\Gamma_4$の下で$[\Var, x_2]$は真である」ということになります。
 
 \end{document}
